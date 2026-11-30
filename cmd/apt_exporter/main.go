@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -11,7 +12,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/mnorrsken/apt_exporter/internal/apt"
 	"github.com/mnorrsken/apt_exporter/internal/collector"
 	"github.com/mnorrsken/apt_exporter/internal/hook"
@@ -27,90 +27,61 @@ var (
 )
 
 func main() {
-	app := kingpin.New("apt_exporter", "Prometheus exporter for APT package upgrades.")
-	app.Version(fmt.Sprintf("%s (built %s)", version, buildDate))
-	app.HelpFlag.Short('h')
-
-	listenAddress := app.Flag("web.listen-address", "Address to listen on for web interface and telemetry.").
-		Default(":9120").String()
-	metricsPath := app.Flag("web.telemetry-path", "Path under which to expose metrics.").
-		Default("/metrics").String()
-	refreshInterval := app.Flag("apt.refresh-interval", "Interval between periodic APT cache refreshes.").
-		Default("24h").Duration()
-	rootfs := app.Flag("apt.rootfs", "Root filesystem path (set to /host when running in a container).").
-		Default("/").String()
-	logLevel := app.Flag("log.level", "Log level (debug, info, warn, error).").
-		Default("info").Enum("debug", "info", "warn", "error")
-
-	app.Command("serve", "Run the exporter (default).").Default()
-
-	hookCmd := app.Command("hook", "Manage APT hook.")
-	hookInstallCmd := hookCmd.Command("install", "Install the APT post-invoke hook.")
-	hookInstallEndpoint := hookInstallCmd.Flag("endpoint", "Reload endpoint URL.").
-		Default(hook.DefaultEndpoint).String()
-	hookInstallPath := hookInstallCmd.Flag("hook-path", "APT hook file path.").
-		Default(hook.DefaultHookPath).String()
-	hookInstallRootfs := hookInstallCmd.Flag("rootfs", "Root filesystem prefix.").
-		Default("/").String()
-
-	hookUninstallCmd := hookCmd.Command("uninstall", "Uninstall the APT post-invoke hook.")
-	hookUninstallPath := hookUninstallCmd.Flag("hook-path", "APT hook file path.").
-		Default(hook.DefaultHookPath).String()
-	hookUninstallRootfs := hookUninstallCmd.Flag("rootfs", "Root filesystem prefix.").
-		Default("/").String()
-
-	serviceCmd := app.Command("service", "Manage systemd service.")
-	serviceInstallCmd := serviceCmd.Command("install", "Install systemd service unit.")
-	serviceInstallUnitPath := serviceInstallCmd.Flag("unit-path", "Systemd unit file path.").
-		Default(service.DefaultUnitPath).String()
-	serviceInstallExecPath := serviceInstallCmd.Flag("exec-path", "Path to apt_exporter binary.").
-		Default(service.DefaultExecPath).String()
-
-	serviceUninstallCmd := serviceCmd.Command("uninstall", "Uninstall systemd service unit.")
-	serviceUninstallUnitPath := serviceUninstallCmd.Flag("unit-path", "Systemd unit file path.").
-		Default(service.DefaultUnitPath).String()
-
-	parsed, err := app.DefaultEnvars().Parse(os.Args[1:])
+	opts, err := parseArgs(os.Args[1:])
 	if err != nil {
+		var help *helpRequested
+		if errors.As(err, &help) {
+			fmt.Print(help.text)
+			return
+		}
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
 
-	switch parsed {
-	case hookInstallCmd.FullCommand():
-		if err := hook.Install(*hookInstallPath, *hookInstallEndpoint, *hookInstallRootfs); err != nil {
+	listenAddress := &opts.listenAddress
+	metricsPath := &opts.metricsPath
+	refreshInterval := &opts.refreshInterval
+	rootfs := &opts.rootfs
+	logLevel := &opts.logLevel
+
+	switch opts.command {
+	case cmdVersion:
+		fmt.Printf("%s (built %s)\n", version, buildDate)
+		return
+
+	case cmdHookInstall:
+		if err := hook.Install(opts.hookPath, opts.endpoint, opts.subRoot); err != nil {
 			fmt.Fprintf(os.Stderr, "error installing hook: %v\n", err)
 			os.Exit(1)
 		}
 		fmt.Println("APT hook installed successfully.")
 		return
 
-	case hookUninstallCmd.FullCommand():
-		if err := hook.Uninstall(*hookUninstallPath, *hookUninstallRootfs); err != nil {
+	case cmdHookUninstall:
+		if err := hook.Uninstall(opts.hookPath, opts.subRoot); err != nil {
 			fmt.Fprintf(os.Stderr, "error uninstalling hook: %v\n", err)
 			os.Exit(1)
 		}
 		fmt.Println("APT hook uninstalled successfully.")
 		return
 
-	case serviceInstallCmd.FullCommand():
-		if err := service.Install(*serviceInstallUnitPath, *serviceInstallExecPath); err != nil {
+	case cmdServiceInstall:
+		if err := service.Install(opts.unitPath, opts.execPath); err != nil {
 			fmt.Fprintf(os.Stderr, "error installing service: %v\n", err)
 			os.Exit(1)
 		}
-		fmt.Printf("Systemd unit installed at %s.\n", *serviceInstallUnitPath)
+		fmt.Printf("Systemd unit installed at %s.\n", opts.unitPath)
 		fmt.Println("Run: sudo systemctl daemon-reload && sudo systemctl enable --now apt-exporter")
 		return
 
-	case serviceUninstallCmd.FullCommand():
-		if err := service.Uninstall(*serviceUninstallUnitPath); err != nil {
+	case cmdServiceUninstall:
+		if err := service.Uninstall(opts.unitPath); err != nil {
 			fmt.Fprintf(os.Stderr, "error uninstalling service: %v\n", err)
 			os.Exit(1)
 		}
 		fmt.Println("Systemd unit removed.")
 		fmt.Println("Run: sudo systemctl disable --now apt-exporter && sudo systemctl daemon-reload")
 		return
-
 	}
 
 	// Set up logger.
