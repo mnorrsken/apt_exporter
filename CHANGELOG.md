@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.1.22
+
+### Changed
+- **Dependency updates** — `klauspost/compress` 1.20.5, `moby/sys/user` 0.5.1 and `go.opentelemetry.io/auto/sdk` 1.2.2 (all indirect).
+
 ## v0.1.21
 
 ### Changed
