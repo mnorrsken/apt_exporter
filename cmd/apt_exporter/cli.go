@@ -137,15 +137,21 @@ func newFlagSet(name string) *flag.FlagSet {
 
 // parseWithEnv applies APT_EXPORTER_* environment variables, then the arguments.
 func parseWithEnv(fs *flag.FlagSet, args []string, head string) error {
+	var envErr error
 	fs.VisitAll(func(f *flag.Flag) {
-		if f.Name == "version" {
+		if f.Name == "version" || envErr != nil {
 			return
 		}
 		name := "APT_EXPORTER_" + strings.ToUpper(strings.NewReplacer(".", "_", "-", "_").Replace(f.Name))
 		if v, ok := os.LookupEnv(name); ok {
-			_ = fs.Set(f.Name, v)
+			if err := fs.Set(f.Name, v); err != nil {
+				envErr = fmt.Errorf("invalid value %q for %s: %w", v, name, err)
+			}
 		}
 	})
+	if envErr != nil {
+		return envErr
+	}
 	err := fs.Parse(args)
 	if errors.Is(err, flag.ErrHelp) {
 		var b strings.Builder

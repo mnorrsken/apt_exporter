@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.1.24
+
+### Fixed
+- **Environment variables** — an invalid value in an `APT_EXPORTER_*` variable (for example `APT_EXPORTER_APT_REFRESH_INTERVAL=1x`) now stops the exporter with an error naming the variable. Since v0.1.23 it was silently ignored and the default was used.
+
+### Changed
+- **Container image** — Debian packages are upgraded at build time, so security fixes published after the `debian:trixie-slim` base image are included.
+- **Dependency updates** — `otel` 1.48.0, `otelhttp` 0.73.0, `x/crypto` 0.60.0, `magiconair/properties` 1.19.0, `Azure/go-ansiterm` and `lufia/plan9stats` (all indirect).
+
 ## v0.1.23
 
 ### Changed
