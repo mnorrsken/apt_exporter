@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.1.23
+
+### Changed
+- **Command line parsing** — `kingpin` is replaced by the Go standard library `flag` package. Global flags such as `--log.level` are no longer accepted after `hook` or `service` commands, and help output has a new format.
+- **Environment variables** — an invalid value in an `APT_EXPORTER_*` variable for a duration flag is now ignored instead of stopping with an error.
+- **Dependency updates** — `gopsutil/v4` 4.26.11 (indirect). `alecthomas/kingpin/v2`, `alecthomas/units` and `xhit/go-str2duration/v2` are no longer needed.
+
+### Removed
+- **`help` command and extra help flags** — use `-h` or `--help`. `--help-long` and `--help-man` are gone.
+
 ## v0.1.22
 
 ### Changed
