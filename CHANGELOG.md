@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.1.25
+
+### Changed
+- **Dependency updates** — `klauspost/compress` 1.21.0, `moby/moby/api` 1.57.1, `moby/moby/client` 0.6.4, `moby/sys/sequential` 0.8.0, `x/crypto` 0.62.0 and `x/sys` 0.51.0 (all indirect).
+
 ## v0.1.24
 
 ### Fixed
