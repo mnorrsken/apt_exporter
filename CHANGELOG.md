@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## v0.1.26
+
+### Changed
+- **Dependency updates** — `prometheus/common` 0.75.0 and `pandatix/go-abnf` 0.6.0 (both indirect).
+
 ## v0.1.25
 
 ### Changed
